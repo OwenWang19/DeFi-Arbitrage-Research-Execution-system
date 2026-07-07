@@ -1,0 +1,346 @@
+
+# Orderbook
+
+The Orderbook provides real-time pricing and detailed data from private market makers, aggregated through the Native Swap Engine.
+
+Swappers can access the latest information by querying the orderbook endpoint and analyzing the returned data, which includes price levels and token quantities.
+
+**Example Response**:
+
+```json
+[
+    {
+        "base_symbol": "WETH",
+        "quote_symbol": "USDT",
+        "base_address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+        "quote_address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+        "minimum_in_base": 0,
+        "side": "bid",
+        "levels": [
+            [
+                0.0001,
+                3213.12345
+            ],
+            [
+                12.75786733219471,
+                3210.15
+            ],
+            [
+                42,
+                3210.12
+            ]
+        ]
+    }
+}
+```
+
+For further details about the orderbook endpoint, refer to the following link: [Swap API](/native-dev/build-with-native/swap-aggregators/firmquote-swap-apis.md), [PMM API](/native-dev/build-with-native/market-makers/native-market-makers-api.md)
+
+**Note**: The price levels provided are non-cumulative. For example, to execute a trade of 30 ETH for USDT, the price would be calculated as:\
+`(0.0001 * 3213.12345 + 12.75786733219471 * 3210.15 + (30 - 0.0001 - 12.75786733219471) * 3210.12) / 30 = 3,210.13276787883`
+
+
+---
+
+# Agent Instructions: Querying This Documentation
+
+If you need additional information that is not directly available in this page, you can query the documentation dynamically by asking a question.
+
+Perform an HTTP GET request on the current page URL with the `ask` query parameter:
+
+```
+GET https://docs.native.org/native-dev/concepts/orderbook.md?ask=<question>
+```
+
+The question should be specific, self-contained, and written in natural language.
+The response will contain a direct answer to the question and relevant excerpts and sources from the documentation.
+
+Use this mechanism when the answer is not explicitly present in the current page, you need clarification or additional context, or you want to retrieve related documentation sections.
+
+# Firm Quote
+
+One approach to execute a swap via Native is by using the `/firm-quote` endpoint, which provides a firm quote along with signed calldata for on-chain execution.
+
+For further details, refer to the following link:&#x20;
+
+{% content-ref url="/pages/beek4O43pUvSY0qlQmTr" %}
+[FirmQuote Swap APIs](/native-dev/build-with-native/swap-aggregators/firmquote-swap-apis.md)
+{% endcontent-ref %}
+
+### **The Swap Process**
+
+<figure><img src="/files/t6ssf6frNm9QMwomrM8u" alt=""><figcaption></figcaption></figure>
+
+1. Swappers query the `/orderbook` endpoint to obtain pricing and depth information and generate an initial quote.
+2. Swappers submit the swap parameters, including the amount and token addresses, via the `/firm-quote` endpoint to receive a firm quote and executable calldata.
+3. The calldata is executed on the blockchain to finalize the swap.
+
+### **Key Considerations**
+
+* Utilize the `/orderbook` or `/indicative-quote` endpoints for initial pricing estimates, typically displayed on the primary swap interface. The `/firm-quote` endpoint should be used for finalizing quotes before on-chain transactions.
+* The `/firm-quote` endpoint may experience rate limits and slightly higher latency due to inventory control, additional checks, and signing processes.
+* Specify the "expiry" parameter when requesting a firm quote. Note that longer expiries may reduce PMM liquidity, potentially resulting in less favorable quotes.
+* Native aggregates liquidity from on-chain AMM DEX sources. Consequently, final signed orders may include swaps involving external liquidity. However, Swap API keys can be configured to exclusively utilize PMM quotes.
+
+
+---
+
+# Agent Instructions: Querying This Documentation
+
+If you need additional information that is not directly available in this page, you can query the documentation dynamically by asking a question.
+
+Perform an HTTP GET request on the current page URL with the `ask` query parameter:
+
+```
+GET https://docs.native.org/native-dev/concepts/firm-quote.md?ask=<question>
+```
+
+The question should be specific, self-contained, and written in natural language.
+The response will contain a direct answer to the question and relevant excerpts and sources from the documentation.
+
+Use this mechanism when the answer is not explicitly present in the current page, you need clarification or additional context, or you want to retrieve related documentation sections.
+
+# Auto Sign Orders
+
+Native V2 introduces **auto sign orders**, providing lower latency and higher success rates for swaps.
+
+### **The Swap Process**
+
+<figure><img src="/files/iCI2v6i3ejvD0JPkD924" alt=""><figcaption></figcaption></figure>
+
+1. Swappers query the `/orderbook` endpoint to gather pricing and depth information.
+2. Swappers submit the swap order to the auto-sign endpoint with parameters such as the amount, token addresses, and the required `permit2` signature for the Native Swap Engine.
+3. The Native Executor Network verifies, signs, and executes the swap order on-chain, ensuring enhanced speed and success rates.
+4. Swappers can monitor the order status and retrieve the final on-chain transaction ID via API endpoints.
+
+### **Key Considerations**&#x20;
+
+* Auto-sign orders benefit from significantly lower latency and a higher success rate due to improved inventory and swap state control.
+* Slippage is automatically implemented to increase success rates. If the liquidity at the most recent orderbook levels becomes unavailable, the Native Swap Engine will use the next available levels, provided the execution price remains within the defined slippage parameters.
+* Gas fees are included in the quote and charged in the input token. For example, swapping USDT to ETH will result in gas fees being deducted in USDT.
+
+
+---
+
+# Agent Instructions: Querying This Documentation
+
+If you need additional information that is not directly available in this page, you can query the documentation dynamically by asking a question.
+
+Perform an HTTP GET request on the current page URL with the `ask` query parameter:
+
+```
+GET https://docs.native.org/native-dev/concepts/auto-sign-orders.md?ask=<question>
+```
+
+The question should be specific, self-contained, and written in natural language.
+The response will contain a direct answer to the question and relevant excerpts and sources from the documentation.
+
+Use this mechanism when the answer is not explicitly present in the current page, you need clarification or additional context, or you want to retrieve related documentation sections.
+
+# GET Orderbook
+
+{% hint style="info" %}
+RFQ liquidity being super efficient, often moves rapidly to meet the market mid-price.&#x20;
+
+Therefore it is common for one side of the liquidity to be depleted completely. Or, the available liquidity switches from one direction to the opposite.
+
+Whenever a trading direction has insufficient liquidity, the entire orderbook object (unique in base+quote addresses) **will be removed completely** from the endpoint. In such cases, quoting on this particular pair/direction is no longer available.
+{% endhint %}
+
+{% openapi src="/files/FrVguCgDOAOg4t7WWCo3" path="/v1/orderbook" method="get" %}
+[Naive\_API\_swagger.json](https://2236132028-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2Fta4g2TwHaleDMaDKVgwR%2Fuploads%2FNZmIm9Wxwhg4VvYKnSHd%2FNaive_API_swagger.json?alt=media\&token=e6c542c1-acd3-4136-81c4-ec9f564d7f78)
+{% endopenapi %}
+
+
+---
+
+# Agent Instructions: Querying This Documentation
+
+If you need additional information that is not directly available in this page, you can query the documentation dynamically by asking a question.
+
+Perform an HTTP GET request on the current page URL with the `ask` query parameter:
+
+```
+GET https://docs.native.org/native-dev/build-with-native/swap-aggregators/firmquote-swap-apis/get-orderbook.md?ask=<question>
+```
+
+The question should be specific, self-contained, and written in natural language.
+The response will contain a direct answer to the question and relevant excerpts and sources from the documentation.
+
+Use this mechanism when the answer is not explicitly present in the current page, you need clarification or additional context, or you want to retrieve related documentation sections.
+
+# GET Indicative quote
+
+{% hint style="info" %}
+In `src_chain` and `dst_chain` please ensure the parameters are passed with standardised chain names. Reference: [Networks](/native-dev/resources/networks.md)&#x20;
+{% endhint %}
+
+{% openapi src="/files/FrVguCgDOAOg4t7WWCo3" path="/v1/indicative-quote" method="get" %}
+[Naive\_API\_swagger.json](https://2236132028-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2Fta4g2TwHaleDMaDKVgwR%2Fuploads%2FNZmIm9Wxwhg4VvYKnSHd%2FNaive_API_swagger.json?alt=media\&token=e6c542c1-acd3-4136-81c4-ec9f564d7f78)
+{% endopenapi %}
+
+
+---
+
+# Agent Instructions: Querying This Documentation
+
+If you need additional information that is not directly available in this page, you can query the documentation dynamically by asking a question.
+
+Perform an HTTP GET request on the current page URL with the `ask` query parameter:
+
+```
+GET https://docs.native.org/native-dev/build-with-native/swap-aggregators/firmquote-swap-apis/get-indicative-quote.md?ask=<question>
+```
+
+The question should be specific, self-contained, and written in natural language.
+The response will contain a direct answer to the question and relevant excerpts and sources from the documentation.
+
+Use this mechanism when the answer is not explicitly present in the current page, you need clarification or additional context, or you want to retrieve related documentation sections.
+
+# GET Firm quote
+
+{% hint style="info" %}
+In `src_chain` and `dst_chain` please ensure the parameters are passed with standardised chain names. Reference: [Networks](/native-dev/resources/networks.md)&#x20;
+{% endhint %}
+
+{% openapi src="/files/FrVguCgDOAOg4t7WWCo3" path="/v1/firm-quote" method="get" %}
+[Naive\_API\_swagger.json](https://2236132028-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2Fta4g2TwHaleDMaDKVgwR%2Fuploads%2FNZmIm9Wxwhg4VvYKnSHd%2FNaive_API_swagger.json?alt=media\&token=e6c542c1-acd3-4136-81c4-ec9f564d7f78)
+{% endopenapi %}
+
+
+---
+
+# Agent Instructions: Querying This Documentation
+
+If you need additional information that is not directly available in this page, you can query the documentation dynamically by asking a question.
+
+Perform an HTTP GET request on the current page URL with the `ask` query parameter:
+
+```
+GET https://docs.native.org/native-dev/build-with-native/swap-aggregators/firmquote-swap-apis/get-firm-quote.md?ask=<question>
+```
+
+The question should be specific, self-contained, and written in natural language.
+The response will contain a direct answer to the question and relevant excerpts and sources from the documentation.
+
+Use this mechanism when the answer is not explicitly present in the current page, you need clarification or additional context, or you want to retrieve related documentation sections.
+
+如下是GET Orderbook/ GET Indicarive quote/ GET Firm quote的code和输出格式
+1）GET Orderbook
+GET /swap-api-v2/v1/orderbook?chain=ethereum HTTP/1.1
+Host: v2.api.native.org
+apiKey: text
+Accept: */*
+
+[
+  {
+    "base_address": "text",
+    "quote_address": "text",
+    "base_symbol": "text",
+    "quote_symbol": "text",
+    "levels": [
+      "text"
+    ],
+    "side": "text",
+    "minimum_in_base": 1
+  }
+]
+
+2）GET Indicarive quote
+GET /swap-api-v2/v1/indicative-quote?from_address=text&src_chain=ethereum&dst_chain=ethereum&token_in=text&token_out=text HTTP/1.1
+Host: v2.api.native.org
+apiKey: text
+Accept: */*
+
+[
+  {
+    "success": true,
+    "buyerToken": "text",
+    "sellerToken": "text",
+    "buyerTokenAmount": 1,
+    "buyerTokenAmountWei": "text",
+    "sellerTokenAmount": 1,
+    "sellerTokenAmountWei": "text",
+    "price": 1,
+    "widgetFeeUsd": 1,
+    "liquidityProviderFeeUsd": 1,
+    "totalFeeUsd": 1,
+    "routes": [
+      "text"
+    ],
+    "source": "p0",
+    "bridge": {}
+  }
+]
+
+3）GET Firm quote
+GET /swap-api-v2/v1/firm-quote?from_address=text&src_chain=ethereum&dst_chain=ethereum&token_in=text&token_out=text HTTP/1.1
+Host: v2.api.native.org
+apiKey: text
+Accept: */*
+
+{
+  "success": true,
+  "orders": [
+    {
+      "pool": "text",
+      "signer": "text",
+      "recipient": "text",
+      "sellerToken": "text",
+      "buyerToken": "text",
+      "effectiveSellerTokenAmount": "text",
+      "sellerTokenAmount": "text",
+      "buyerTokenAmount": "text",
+      "deadlineTimestamp": 1,
+      "nonce": 1,
+      "quoteId": "text",
+      "multiHop": true,
+      "signature": "text",
+      "externalSwapCalldata": "text",
+      "amountOutMinimum": "text",
+      "widgetFee": {
+        "signer": "text",
+        "feeRecipient": "text",
+        "feeRate": 1
+      },
+      "widgetFeeSignature": "text"
+    }
+  ],
+  "functionCall": "text",
+  "widgetFee": {
+    "signer": "text",
+    "feeRecipient": "text",
+    "feeRate": 1
+  },
+  "widgetFeeSignature": "text",
+  "recipient": "text",
+  "calldata": "text",
+  "amountIn": "text",
+  "amountOut": "text",
+  "toWrap": true,
+  "toUnwrap": true,
+  "fallbackSwapDataArray": [
+    "text"
+  ],
+  "tokenTransferFeeOnPercent": 1,
+  "txRequest": {
+    "target": "text",
+    "calldata": "text",
+    "value": "text"
+  },
+  "source": "p0",
+  "errorMessage": "text",
+  "router_version": "text",
+  "gasCostUsd": 1,
+  "estimateDuration": 1,
+  "bridge": {},
+  "amountInOffset": 1,
+  "amountOutMinimumOffset": 1
+}
+
+format Example
+# Native prod orderbook quote endpoint
+export NATIVE_ORDERBOOK_URL="https://v2.api.native.org/swap-api-v2/v1/orderbook?chain=ethereum"
+export NATIVE_API_KEY="your_native_api_key_here"
+
+curl -sS -H "apiKey: ${NATIVE_API_KEY}" "${NATIVE_ORDERBOOK_URL}"

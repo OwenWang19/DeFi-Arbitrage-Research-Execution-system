@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "okx-dex-swap": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-dex-swap/SKILL.md",
+      "computedHash": "9a2d33c23b048bb593625cf93b29dfbccd3e9548ed86bd5d0a9d12b36e0ece3d"
+    }
+  }
+}
